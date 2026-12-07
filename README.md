@@ -11,7 +11,7 @@ Architecture + Mermaid diagram: [docs/architecture.md](docs/architecture.md).
 | kind cluster | Default context `kind-spark-aigw` (reused). Override: `KUBE_CONTEXT=...`; or `CREATE_CLUSTER=1` to build `kind/cluster.yaml` |
 | Tools | kubectl, helm 3, kind, decK, openssl, curl |
 | Enterprise license | **Not in repo.** `export KONG_LICENSE_FILE=/path/to/license.json` (default `~/.kong-license-data/license.json`) |
-| Image | `kong/kong-ai-gateway:2.3.1` is anonymously pullable from Docker Hub; for a private mirror create an `imagePullSecret` and set `image.pullSecrets` |
+| Image | The AI Gateway runtime is the container image `kong/kong-ai-gateway:2.3.1`, hosted on **Docker Hub** (anonymously pullable). Without Docker Hub access, mirror it first - see [Restricted networks](#restricted-networks--no-docker-hub-access) |
 
 ## Deploy (copy/paste)
 ```bash
@@ -54,6 +54,35 @@ AI response seen through the DP: the mock upstream reported `roles_received=['sy
 3. **Kong 3.15 routes default to `protocols: [https]`**; plain HTTP gets `426 Please use HTTPS`. Demo routes set `[http, https]`.
 4. `ai-prompt-decorator` fields live under `config.prompts.prepend|append`.
 5. License is valid until **2026-12-20** (checked) - renew before the demo date if later.
+
+## Restricted networks / no Docker Hub access
+The Kong AI Gateway runtime is **not** in this repo or in the Helm chart: it is the container image
+`kong/kong-ai-gateway:2.3.1` (Kong Enterprise 3.15.0.6), pulled from Docker Hub by the kubelet at install time. If the
+cluster cannot reach Docker Hub, make the images available internally **before** running `install.sh`.
+
+Images the demo pulls (all from Docker Hub): `kong/kong-ai-gateway:2.3.1`, `postgres:16-alpine` (`k8s/postgres.yaml`), `python:3.12-alpine` (`k8s/mock-llm.yaml`). The Helm chart itself comes from `https://charts.konghq.com`.
+
+**Option A - private registry** (run on a machine with Docker Hub access):
+```bash
+docker pull --platform linux/amd64 kong/kong-ai-gateway:2.3.1      # match your node architecture
+docker tag  kong/kong-ai-gateway:2.3.1 registry.example.com/kong/kong-ai-gateway:2.3.1
+docker push registry.example.com/kong/kong-ai-gateway:2.3.1
+# repeat for postgres:16-alpine and python:3.12-alpine, then edit the image: lines in k8s/*.yaml
+
+kubectl -n agw-cp create secret docker-registry regcred --docker-server=registry.example.com --docker-username=... --docker-password=...
+kubectl -n agw-dp create secret docker-registry regcred --docker-server=registry.example.com --docker-username=... --docker-password=...
+# add to BOTH helm/*/values.yaml under image:   pullSecrets: [regcred]
+export AGW_IMAGE_REPO=registry.example.com/kong/kong-ai-gateway    # scripts pass this to Helm
+```
+(The namespaces must exist first: `kubectl create ns agw-cp agw-dp`; the deploy scripts tolerate existing ones.)
+
+**Option B - fully air-gapped kind** (no registry): `docker save` on a connected host, `docker load` on the target, then load into the nodes:
+```bash
+docker save kong/kong-ai-gateway:2.3.1 postgres:16-alpine python:3.12-alpine -o agw-images.tar
+docker load -i agw-images.tar
+kind load docker-image kong/kong-ai-gateway:2.3.1 postgres:16-alpine python:3.12-alpine --name <kind-cluster-name>
+```
+The chart's `pullPolicy` is `IfNotPresent`, so the preloaded images are used. For the chart, run `helm pull kong/kong --version 3.4.1` on a connected host and point the scripts' `kong/kong` reference at the local `.tgz`.
 
 ## Security notes
 Admin API is ClusterIP-only (no Ingress/NodePort), CP cluster ports are ClusterIP; certs/license/DB password only exist as Kubernetes secrets or git-ignored files. For production enable Admin RBAC + TLS, use `cluster_mtls=pki`, NetworkPolicies, and an HA/managed PostgreSQL.
