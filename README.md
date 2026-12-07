@@ -1,4 +1,4 @@
-# HKMA – Kong AI Gateway (hybrid mode) on kind via Helm
+# Kong AI Gateway (hybrid mode) on kind via Helm
 
 Reproducible demo: Kong **AI Gateway 2.3.1** (Kong EE 3.15.0.6) Control Plane + Data Plane, deployed with the official
 `kong/kong` Helm chart **3.4.1** on an existing kind cluster, with PostgreSQL, a mock LLM upstream, and an AI Gateway demo.
@@ -15,7 +15,7 @@ Architecture + Mermaid diagram: [docs/architecture.md](docs/architecture.md).
 
 ## Deploy (copy/paste)
 ```bash
-cd hkma-kong-agw-helm-demo
+cd kong-agw-helm-demo
 export KONG_LICENSE_FILE=$HOME/.kong-license-data/license.json
 ./scripts/install.sh          # = gen-certs -> deploy-control-plane -> deploy-data-plane -> configure -> verify
 ```
@@ -23,7 +23,7 @@ Or step by step: `scripts/deploy-control-plane.sh`, `scripts/deploy-data-plane.s
 
 Try it by hand:
 ```bash
-kubectl --context kind-spark-aigw -n hkma-kong-dp port-forward svc/kong-dp-kong-proxy 18000:80 &
+kubectl --context kind-spark-aigw -n agw-dp port-forward svc/kong-dp-kong-proxy 18000:80 &
 curl -s localhost:18000/anything
 curl -s localhost:18000/ai/chat -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"hello"}]}'
 ```
@@ -62,14 +62,14 @@ Admin API is ClusterIP-only (no Ingress/NodePort), CP cluster ports are ClusterI
 | Symptom | Cause / fix |
 |---|---|
 | Pods Pending, API "TLS handshake timeout", kube-proxy/coredns CrashLoop "too many open files" | Colima VM exhausted (memory or inotify). Stop unused kind clusters (`docker stop <nodes>`), `colima ssh -- sudo sysctl -w fs.inotify.max_user_instances=8192`, delete crash-looping kube-system pods, or restart Colima with more memory |
-| Helm `context deadline exceeded`, release `pending-install` | Interrupted install. Scripts auto-uninstall pending releases; manual: `helm uninstall kong-dp -n hkma-kong-dp` |
+| Helm `context deadline exceeded`, release `pending-install` | Interrupted install. Scripts auto-uninstall pending releases; manual: `helm uninstall kong-dp -n agw-dp` |
 | CP-DP cert mismatch | DP log: `tls: bad certificate` / `certificate verify failed`. Both namespaces must hold the **same** `kong-cluster-cert`; re-run deploy scripts, then `kubectl rollout restart` both. Compare: `kubectl get secret kong-cluster-cert -o jsonpath='{.data.tls\.crt}'` in each ns |
-| CP-DP connectivity | DP log `failed to connect to control plane`: check `KONG_CLUSTER_CONTROL_PLANE` host = `kong-cp-kong-cluster.hkma-kong-cp.svc.cluster.local:8005`; `kubectl -n hkma-kong-cp get svc,endpoints` |
+| CP-DP connectivity | DP log `failed to connect to control plane`: check `KONG_CLUSTER_CONTROL_PLANE` host = `kong-cp-kong-cluster.agw-cp.svc.cluster.local:8005`; `kubectl -n agw-cp get svc,endpoints` |
 | Wrong hybrid config | CP needs `role=control_plane`, `database=postgres`, `cluster.enabled`; DP needs `role=data_plane`, `database=off`, `cluster_control_plane` + `cluster_telemetry_endpoint`. `kubectl exec` and run `env | grep KONG_` |
 | Chart/image incompatibility | Keep chart 3.4.1 pin; set `effectiveSemver`; check `kong version -a` in the image |
 | Image pull auth | `ErrImagePull`: create docker-registry secret, set `image.pullSecrets: [name]` |
 | License | Pod logs "license"/features missing: secret `kong-enterprise-license` key must be `license`; check expiry in the file |
-| PostgreSQL | `init-migrations` job stuck: `kubectl -n hkma-kong-cp logs job/kong-cp-kong-init-migrations`; `kong-pg` PVC must be Bound (storage provisioner healthy) |
+| PostgreSQL | `init-migrations` job stuck: `kubectl -n agw-cp logs job/kong-cp-kong-init-migrations`; `kong-pg` PVC must be Bound (storage provisioner healthy) |
 | DNS names | `<svc>.<ns>.svc.cluster.local`; chart names are `<release>-kong-<component>` (`helm template` to see) |
 | DP config not syncing | `curl CP:8001/clustering/data-planes` → `sync_status`; DP logs; stale entries of dead pods age out |
 | 426 / 404 on route | See finding 3; confirm route exists in CP and `protocols` |
@@ -77,7 +77,7 @@ Admin API is ClusterIP-only (no Ingress/NodePort), CP cluster ports are ClusterI
 
 ## Cleanup
 ```bash
-./scripts/cleanup.sh                      # removes only hkma-* namespaces + releases
+./scripts/cleanup.sh                      # removes only agw-* namespaces + releases
 PURGE_CERTS=1 DELETE_CLUSTER=1 ./scripts/cleanup.sh   # also certs / a CREATE_CLUSTER cluster
 ```
 Note: `kind-lb` cluster containers were stopped during this build to free memory; `docker start kind-lb-control-plane kind-lb-worker` restores it.

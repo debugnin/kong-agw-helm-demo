@@ -5,7 +5,9 @@ mkdir -p "$ROOT/.evidence"; exec > >(tee "$ROOT/.evidence/verify-$(date +%Y%m%d-
 FAIL=0; ok(){ echo "  PASS  $*"; }; bad(){ echo "  FAIL  $*"; FAIL=1; }
 k -n $NS_CP port-forward --address 127.0.0.1 svc/kong-cp-kong-admin 18001:8001 >/dev/null 2>&1 & PF1=$!
 k -n $NS_DP port-forward --address 127.0.0.1 svc/kong-dp-kong-proxy 18000:80 >/dev/null 2>&1 & PF2=$!
-trap 'kill $PF1 $PF2 2>/dev/null' EXIT; sleep 4
+trap 'kill $PF1 $PF2 2>/dev/null' EXIT
+for _ in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:18001/ && break; sleep 1; done
+for _ in $(seq 1 30); do [[ $(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18000/) != 000 ]] && break; sleep 1; done
 ADMIN=http://127.0.0.1:18001; PROXY=http://127.0.0.1:18000
 
 log "1. Cluster health"; k version 2>/dev/null | grep Server; k get nodes --no-headers && ok "nodes listed" || bad "cluster"

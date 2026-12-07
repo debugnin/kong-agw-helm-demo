@@ -1,5 +1,5 @@
 # Kong Control Plane (hybrid mode) - chart kong/kong 3.4.1, image kong/kong-ai-gateway:2.3.1
-# Release: kong-cp   Namespace: hkma-kong-cp
+# Release: kong-cp   Namespace: agw-cp
 image:
   repository: kong/kong-ai-gateway
   tag: "2.3.1"
@@ -42,7 +42,7 @@ secretVolumes:
 env:
   role: control_plane
   database: postgres
-  pg_host: kong-pg.hkma-kong-cp.svc.cluster.local
+  pg_host: kong-pg.agw-cp.svc.cluster.local
   pg_port: "5432"
   pg_user: kong
   pg_database: kong

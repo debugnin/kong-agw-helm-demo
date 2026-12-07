@@ -9,7 +9,7 @@ one self-signed key pair, present on both CP and DP, pinned as the trust anchor.
 |------|---------|-----------|
 | `cluster.crt` / `cluster.key` | CP+DP cluster cert (EC secp384r1, CN=kong_clustering, 3y) | **No** (.gitignore) |
 
-They are loaded into the Kubernetes TLS secret `kong-cluster-cert` in both `hkma-kong-cp` and `hkma-kong-dp`
+They are loaded into the Kubernetes TLS secret `kong-cluster-cert` in both `agw-cp` and `agw-dp`
 and mounted at `/etc/secrets/kong-cluster-cert/`.
 
 **Production:** use `cluster_mtls=pki` with a private CA (DP certs issued by the CA, `cluster_ca_cert` on the CP,

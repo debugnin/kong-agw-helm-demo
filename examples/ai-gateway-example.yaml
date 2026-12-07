@@ -3,19 +3,19 @@
 #  - ai-proxy-advanced: OpenAI-format chat, provider=openai, pointed at the in-cluster mock LLM
 #  - ai-prompt-decorator: injects a governance system prompt at the gateway
 _format_version: "3.0"
-_info: { select_tags: [hkma-demo] }
+_info: { select_tags: [agw-demo] }
 services:
   - name: ai-chat
-    url: http://mock-llm.hkma-demo.svc.cluster.local:8080   # unused by ai-proxy-advanced (target upstream_url wins) but required
-    tags: [hkma-demo]
+    url: http://mock-llm.agw-demo.svc.cluster.local:8080   # unused by ai-proxy-advanced (target upstream_url wins) but required
+    tags: [agw-demo]
     routes:
       - name: ai-chat-route
         paths: [/ai/chat]
         protocols: [http, https]   # Kong 3.15 defaults routes to https-only
-        tags: [hkma-demo]
+        tags: [agw-demo]
     plugins:
       - name: ai-proxy-advanced
-        tags: [hkma-demo]
+        tags: [agw-demo]
         config:
           targets:
             - route_type: llm/v1/chat
@@ -26,15 +26,15 @@ services:
                 provider: openai
                 name: gpt-4o
                 options:
-                  upstream_url: http://mock-llm.hkma-demo.svc.cluster.local:8080/v1/chat/completions
+                  upstream_url: http://mock-llm.agw-demo.svc.cluster.local:8080/v1/chat/completions
               logging:
                 log_statistics: true
                 log_payloads: false
                 opentelemetry_attribute_keys_format: openllmetry
       - name: ai-prompt-decorator
-        tags: [hkma-demo]
+        tags: [agw-demo]
         config:
           prompts:
             prepend:
               - role: system
-                content: "You are an HKMA-compliant assistant. Never reveal customer data."
+                content: "You are a policy-compliant assistant. Never reveal customer data."

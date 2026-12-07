@@ -5,8 +5,8 @@ log "Step 1: inspect environment"
 for b in docker kubectl helm kind deck openssl curl; do command -v $b >/dev/null || { echo "missing: $b"; exit 1; }; done
 docker info >/dev/null 2>&1 || { echo "Docker/Colima not running (colima start)"; exit 1; }
 if [[ "${CREATE_CLUSTER:-0}" == "1" ]]; then
-  kind get clusters | grep -qx hkma-agw || kind create cluster --config "$ROOT/kind/cluster.yaml"
-  export KUBE_CONTEXT=kind-hkma-agw
+  kind get clusters | grep -qx kong-agw || kind create cluster --config "$ROOT/kind/cluster.yaml"
+  export KUBE_CONTEXT=kind-kong-agw
 fi
 echo "context=$KUBE_CONTEXT"; k get nodes -o wide; k get sc; h version --short
 [[ -s $KONG_LICENSE_FILE ]] || { echo "License missing: set KONG_LICENSE_FILE"; exit 1; }

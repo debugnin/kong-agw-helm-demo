@@ -1,13 +1,13 @@
 # Plain proxy demo: DP :80 /anything -> mock upstream in-cluster
 _format_version: "3.0"
-_info: { select_tags: [hkma-demo] }
+_info: { select_tags: [agw-demo] }
 services:
   - name: mock-upstream
-    url: http://mock-llm.hkma-demo.svc.cluster.local:8080
-    tags: [hkma-demo]
+    url: http://mock-llm.agw-demo.svc.cluster.local:8080
+    tags: [agw-demo]
     routes:
       - name: mock-anything
         paths: [/anything]
         protocols: [http, https]   # Kong 3.15 defaults routes to https-only
         strip_path: false
-        tags: [hkma-demo]
+        tags: [agw-demo]
