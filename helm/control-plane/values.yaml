@@ -1,0 +1,65 @@
+# Kong Control Plane (hybrid mode) - chart kong/kong 3.4.1, image kong/kong-ai-gateway:2.3.1
+# Release: kong-cp   Namespace: hkma-kong-cp
+image:
+  repository: kong/kong-ai-gateway
+  tag: "2.3.1"
+  # Tag is the AI Gateway version, not a Kong semver; the chart needs the underlying
+  # Kong version to render the correct config. 2.3.1 ships Kong Enterprise 3.15.0.6.
+  effectiveSemver: "3.15.0"
+
+enterprise:
+  enabled: true
+  license_secret: kong-enterprise-license   # created by deploy-control-plane.sh from $KONG_LICENSE_FILE
+  vitals: { enabled: false }
+  rbac: { enabled: false }                  # see docs/architecture.md (Security) for production hardening
+
+ingressController: { enabled: false }       # plain Kong, no KIC/CRDs -> does not touch cluster-wide resources
+manager: { enabled: false }
+portal: { enabled: false }
+portalapi: { enabled: false }
+
+proxy: { enabled: false }                   # a CP does not serve proxy traffic
+
+admin:                                       # internal only (ClusterIP); reach via kubectl port-forward
+  enabled: true
+  type: ClusterIP
+  http: { enabled: true, servicePort: 8001, containerPort: 8001 }
+  tls: { enabled: false }
+
+cluster:                                     # DP -> CP config sync (mTLS) :8005
+  enabled: true
+  type: ClusterIP
+  tls: { enabled: true, servicePort: 8005, containerPort: 8005 }
+
+clustertelemetry:                            # DP -> CP telemetry (mTLS) :8006
+  enabled: true
+  type: ClusterIP
+  tls: { enabled: true, servicePort: 8006, containerPort: 8006 }
+
+secretVolumes:
+  - kong-cluster-cert                        # mounted at /etc/secrets/kong-cluster-cert/{tls.crt,tls.key}
+
+env:
+  role: control_plane
+  database: postgres
+  pg_host: kong-pg.hkma-kong-cp.svc.cluster.local
+  pg_port: "5432"
+  pg_user: kong
+  pg_database: kong
+  pg_password:
+    valueFrom:
+      secretKeyRef: { name: kong-pg, key: password }
+  cluster_cert: /etc/secrets/kong-cluster-cert/tls.crt
+  cluster_cert_key: /etc/secrets/kong-cluster-cert/tls.key
+  cluster_mtls: shared
+  admin_listen: "0.0.0.0:8001"
+  prefix: /kong_prefix/
+  log_level: notice
+  plugins: bundled
+
+migrations:
+  preUpgrade: true
+  postUpgrade: true
+
+resources:
+  requests: { cpu: 100m, memory: 512Mi }

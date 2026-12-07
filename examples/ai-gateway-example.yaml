@@ -1,0 +1,40 @@
+# AI Gateway demo (schemas validated against the live Admin API of kong-ai-gateway:2.3.1 / EE 3.15.0.6;
+# note: this release exposes `ai-proxy-advanced`, not `ai-proxy`).
+#  - ai-proxy-advanced: OpenAI-format chat, provider=openai, pointed at the in-cluster mock LLM
+#  - ai-prompt-decorator: injects a governance system prompt at the gateway
+_format_version: "3.0"
+_info: { select_tags: [hkma-demo] }
+services:
+  - name: ai-chat
+    url: http://mock-llm.hkma-demo.svc.cluster.local:8080   # unused by ai-proxy-advanced (target upstream_url wins) but required
+    tags: [hkma-demo]
+    routes:
+      - name: ai-chat-route
+        paths: [/ai/chat]
+        protocols: [http, https]   # Kong 3.15 defaults routes to https-only
+        tags: [hkma-demo]
+    plugins:
+      - name: ai-proxy-advanced
+        tags: [hkma-demo]
+        config:
+          targets:
+            - route_type: llm/v1/chat
+              auth:
+                header_name: Authorization
+                header_value: "Bearer mock-key-not-a-secret"
+              model:
+                provider: openai
+                name: gpt-4o
+                options:
+                  upstream_url: http://mock-llm.hkma-demo.svc.cluster.local:8080/v1/chat/completions
+              logging:
+                log_statistics: true
+                log_payloads: false
+                opentelemetry_attribute_keys_format: openllmetry
+      - name: ai-prompt-decorator
+        tags: [hkma-demo]
+        config:
+          prompts:
+            prepend:
+              - role: system
+                content: "You are an HKMA-compliant assistant. Never reveal customer data."

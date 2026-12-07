@@ -1,0 +1,45 @@
+# Kong Data Plane (hybrid mode, DB-less) - chart kong/kong 3.4.1, image kong/kong-ai-gateway:2.3.1
+# Release: kong-dp   Namespace: hkma-kong-dp
+image:
+  repository: kong/kong-ai-gateway
+  tag: "2.3.1"
+  effectiveSemver: "3.15.0"
+
+enterprise:
+  enabled: true
+  license_secret: kong-enterprise-license
+  vitals: { enabled: false }
+
+ingressController: { enabled: false }
+manager: { enabled: false }
+portal: { enabled: false }
+portalapi: { enabled: false }
+admin: { enabled: false }                    # DP has no Admin API
+cluster: { enabled: false }                  # DP only dials out; it does not listen on 8005/8006
+clustertelemetry: { enabled: false }
+
+proxy:
+  enabled: true
+  type: NodePort                             # kind has no cloud LB; reach via kubectl port-forward (or NodePort mapping)
+  http: { enabled: true, servicePort: 80, containerPort: 8000, nodePort: 30080 }
+  tls: { enabled: false }
+
+secretVolumes:
+  - kong-cluster-cert
+
+env:
+  role: data_plane
+  database: "off"
+  cluster_control_plane: kong-cp-kong-cluster.hkma-kong-cp.svc.cluster.local:8005
+  cluster_telemetry_endpoint: kong-cp-kong-clustertelemetry.hkma-kong-cp.svc.cluster.local:8006
+  cluster_cert: /etc/secrets/kong-cluster-cert/tls.crt
+  cluster_cert_key: /etc/secrets/kong-cluster-cert/tls.key
+  cluster_mtls: shared
+  # shared mode: DP verifies the CP by pinning the same self-signed cert
+  lua_ssl_trusted_certificate: /etc/secrets/kong-cluster-cert/tls.crt
+  prefix: /kong_prefix/
+  log_level: notice
+  plugins: bundled
+
+resources:
+  requests: { cpu: 100m, memory: 512Mi }

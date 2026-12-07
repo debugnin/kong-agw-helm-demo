@@ -1,0 +1,10 @@
+# ONLY used if no suitable cluster exists (scripts/install.sh CREATE_CLUSTER=1).
+# The demo normally REUSES an existing kind cluster (default context: kind-spark-aigw).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: hkma-agw
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8000, listenAddress: "127.0.0.1" }   # DP proxy (NodePort 30080)
+  - role: worker

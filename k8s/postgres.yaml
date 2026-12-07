@@ -1,0 +1,39 @@
+# Single-node PostgreSQL for the Control Plane only (demo-grade; use a managed/HA PG in production).
+# Secret "kong-pg" (key: password) is created by scripts/deploy-control-plane.sh - never stored in git.
+apiVersion: v1
+kind: Service
+metadata: { name: kong-pg, labels: { app: kong-pg } }
+spec:
+  clusterIP: None
+  selector: { app: kong-pg }
+  ports: [{ name: pg, port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: kong-pg, labels: { app: kong-pg } }
+spec:
+  serviceName: kong-pg
+  replicas: 1
+  selector: { matchLabels: { app: kong-pg } }
+  template:
+    metadata: { labels: { app: kong-pg } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_USER, value: kong }
+            - { name: POSTGRES_DB, value: kong }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: kong-pg, key: password } }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "kong", "-d", "kong"] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }

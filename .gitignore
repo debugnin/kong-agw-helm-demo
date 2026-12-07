@@ -1,0 +1,8 @@
+certificates/*
+!certificates/README.md
+*.key
+*.pem
+license*.json
+.env
+.evidence/
+.DS_Store
