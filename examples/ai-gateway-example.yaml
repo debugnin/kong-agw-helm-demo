@@ -1,40 +1,45 @@
-# AI Gateway demo (schemas validated against the live Admin API of kong-ai-gateway:2.3.1 / EE 3.15.0.6;
-# note: this release exposes `ai-proxy-advanced`, not `ai-proxy`).
-#  - ai-proxy-advanced: OpenAI-format chat, provider=openai, pointed at the in-cluster mock LLM
-#  - ai-prompt-decorator: injects a governance system prompt at the gateway
-_format_version: "3.0"
-_info: { select_tags: [agw-demo] }
-services:
-  - name: ai-chat
-    url: http://mock-llm.agw-demo.svc.cluster.local:8080   # unused by ai-proxy-advanced (target upstream_url wins) but required
-    tags: [agw-demo]
-    routes:
-      - name: ai-chat-route
-        paths: [/ai/chat]
-        protocols: [http, https]   # Kong 3.15 defaults routes to https-only
-        tags: [agw-demo]
-    plugins:
-      - name: ai-proxy-advanced
-        tags: [agw-demo]
+# AI Gateway 2.x entity model, applied with:  deck ai sync examples/ai-gateway-example.yaml
+# (= `deck file ai2kong` + `deck gateway sync`; requires decK >= 1.70.1). Entities are tagged managed_by:deck-ai.
+# Inspect the generated plain decK state:  deck file ai2kong -s examples/ai-gateway-example.yaml
+#
+# What it defines
+#   model_providers : an OpenAI-type provider (the credential below is a dummy; the upstream is a mock)
+#   models          : model "gpt-4o", exposed at POST /v1/chat/completions, target = in-cluster mock LLM
+#   policies        : a system prompt injected by the gateway before the request reaches the model
+# Note: decK's env templating is not resolved by `deck ai sync`; do not put real keys in this file.
+model_providers:
+  - name: mock-openai
+    type: openai
+    config:
+      auth:
+        type: basic
+        headers:
+          - name: Authorization
+            value: "Bearer mock-key-not-a-secret"
+
+models:
+  - name: gpt-4o
+    type: model
+    capabilities: [generate]
+    formats: [{type: openai}]
+    policies: [system-prompt]
+    config:
+      route:
+        paths: [/v1]                    # client calls /v1/chat/completions
+        protocols: [http, https]        # Kong 3.15 defaults routes to https-only
+        model: {body_param: model, values: [gpt-4o]}
+    targets:
+      - name: gpt-4o                    # model name sent to the upstream
+        provider: mock-openai
         config:
-          targets:
-            - route_type: llm/v1/chat
-              auth:
-                header_name: Authorization
-                header_value: "Bearer mock-key-not-a-secret"
-              model:
-                provider: openai
-                name: gpt-4o
-                options:
-                  upstream_url: http://mock-llm.agw-demo.svc.cluster.local:8080/v1/chat/completions
-              logging:
-                log_statistics: true
-                log_payloads: false
-                opentelemetry_attribute_keys_format: openllmetry
-      - name: ai-prompt-decorator
-        tags: [agw-demo]
-        config:
-          prompts:
-            prepend:
-              - role: system
-                content: "You are a policy-compliant assistant. Never reveal customer data."
+          type: openai
+          upstream_url: http://mock-llm.agw-demo.svc.cluster.local:8080/v1/chat/completions
+
+policies:
+  - name: system-prompt
+    type: ai-prompt-decorator
+    config:
+      prompts:
+        prepend:
+          - role: system
+            content: "You are a policy-compliant assistant. Never reveal customer data."

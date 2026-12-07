@@ -34,7 +34,7 @@ curl -s -o /dev/null -X DELETE $ADMIN/routes/propagation-test
 log "7. Plain proxy -> mock upstream"
 R=$(curl -s -w '\n%{http_code}' $PROXY/anything); echo "$R" | head -c 300; echo
 [[ $(echo "$R" | tail -1) == 200 ]] && echo "$R" | grep -q '"upstream": "mock-llm"' && ok "request reached upstream via DP" || bad "proxy test"
-log "8/9. AI Gateway: ai-proxy-advanced + ai-prompt-decorator"
-R=$(curl -s -w '\n%{http_code}' $PROXY/ai/chat -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"What is Kong AI Gateway?"}]}'); echo "$R"
+log "8/9. AI Gateway (deck ai sync): model gpt-4o + system-prompt policy"
+R=$(curl -s -w '\n%{http_code}' $PROXY/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"gpt-4o","messages":[{"role":"user","content":"What is Kong AI Gateway?"}]}'); echo "$R"
 [[ $(echo "$R" | tail -1) == 200 ]] && echo "$R" | grep -q "roles_received=\['system', 'user'\]" && ok "AI route OK; gateway injected system prompt before upstream" || bad "AI test"
 echo; [[ $FAIL == 0 ]] && echo "ALL CHECKS PASSED" || { echo "SOME CHECKS FAILED"; exit 1; }
